@@ -1,6 +1,6 @@
 // Keeps the app opening when signal is poor. Always tries the network first,
 // so updates you deploy show up straight away. Never caches Supabase traffic.
-const CACHE = 'gutlog-v1';
+const CACHE = 'gutlog-v2';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png'];
 const CDN = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com'];

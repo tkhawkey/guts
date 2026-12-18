@@ -109,9 +109,21 @@ const FACES = [
 
 const BRISTOL = [
   [1, 'Separate hard lumps'], [2, 'Lumpy sausage'], [3, 'Sausage with cracks'],
-  [4, 'Smooth, soft sausage'], [5, 'Soft blobs, clear edges'], [6, 'Mushy, fluffy, ragged edges'],
-  [7, 'Watery, no solid pieces'],
+  [4, 'Smooth, soft sausage'], [5, 'Soft blobs, clear edges'], [6, 'Mushy, porridge-like, ragged edges'],
+  [7, 'Watery liquid, holds no shape at all'],
 ];
+
+const PHASES = ['Baseline (no changes)', 'Christmas (just log)', 'No honey/raisins', 'Honey/raisins back', 'Other'];
+
+// Kindergarten days: shared setting, cached on this phone.
+function kgMode() { return state.kgMode || localStorage.getItem('gutlog_kg') || 'weekdays'; }
+function defaultWhere(d = new Date()) {
+  if (kgMode() === 'holiday') return 'Home';
+  const wd = d.getDay(), m = d.getHours() * 60 + d.getMinutes();
+  if (wd >= 1 && wd <= 5 && m >= 8 * 60 && m < 15 * 60 + 30) return undefined; // make them choose
+  return 'Home';
+}
+const DRINK_ML = { 'Sips': 20, '~100 ml': 100, '~200 ml': 200, '~300 ml': 300, '~300 ml+': 300, '~500 ml': 500 };
 
 function defaultMeal(d = new Date()) {
   const m = d.getHours() * 60 + d.getMinutes();
@@ -131,23 +143,23 @@ function defaultSleep(d = new Date()) {
 const TYPES = {
   food: { label: 'Food', icon: '🍽️', tint: '#e8a33d', photo: true, fields: [
     { k: 'meal', label: 'Meal', kind: 'one', options: ['Breakfast', 'Lunch', 'Dinner', 'Snack'], def: () => defaultMeal() },
+    { k: 'eaten', label: 'How much did he eat?', kind: 'one', options: ['All', 'Most', 'Half', 'A little', 'None'] },
     { k: 'what', label: 'What did he have?', kind: 'text', placeholder: 'e.g. pasta, tomato sauce, cheese', recent: true },
     { k: 'tags', label: 'Contains', kind: 'many', options: FOOD_TAGS },
-    { k: 'eaten', label: 'How much did he eat?', kind: 'one', options: ['All', 'Most', 'Half', 'A little', 'None'] },
-    { k: 'where', label: 'Where', kind: 'one', options: ['Home', 'Kindergarten', 'Family/friends', 'Out'], def: () => 'Home' },
+    { k: 'where', label: 'Where', kind: 'one', options: ['Home', 'Kindergarten', 'Family/friends', 'Out'], def: () => defaultWhere() },
   ] },
   drink: { label: 'Drink', icon: '🥛', tint: '#4a90c2', fields: [
-    { k: 'what', label: 'Drink', kind: 'one', options: ['Water', 'Lactose-free milk', 'Normal milk', 'Juice', 'Squash/cordial', 'Hot chocolate', 'Fizzy', 'Other'] },
-    { k: 'amount', label: 'Amount', kind: 'one', options: ['Sips', '~100 ml', '~200 ml', '~300 ml+'] },
+    { k: 'what', label: 'Drink', kind: 'one', options: ['Water', 'Lactose-free milk', 'Normal milk', 'Juice', 'Squash/cordial', 'Fruit tea', 'Hot chocolate', 'Fizzy', 'Other'] },
+    { k: 'amount', label: 'Amount', kind: 'one', options: ['Sips', '~100 ml', '~200 ml', '~300 ml', '~500 ml'] },
   ] },
   stool: { label: 'Poo', icon: '💩', tint: '#8a5a3b', photo: true, fields: [
     { k: 'bristol', label: 'Type (Bristol scale)', kind: 'bristol' },
-    { k: 'gas', label: 'Gas while passing', kind: 'one', options: ['None', 'Some', 'Lots'] },
+    { k: 'gas', label: 'Gas while passing (rough count of toots)', kind: 'one', options: ['None', '1–3', '4–9', '10+'] },
     { k: 'urgency', label: 'Urgency', kind: 'one', options: ['Could wait', 'Had to rush', 'Accident'] },
     { k: 'amount', label: 'Amount', kind: 'one', options: ['Small', 'Medium', 'Large'] },
     { k: 'colour', label: 'Colour', kind: 'one', options: ['Brown', 'Yellow', 'Pale/clay', 'Green', 'Black', 'Red'] },
     { k: 'smell', label: 'Smell', kind: 'one', options: ['Normal', 'Strong', 'Very bad'] },
-    { k: 'features', label: 'Anything else?', kind: 'many', options: ['Floats', 'Undigested food', 'Mucus', 'Greasy/oily', 'Pain or straining', 'Hard then loose', 'Hard to wipe'] },
+    { k: 'features', label: 'Anything else?', kind: 'many', options: ['Splattery/explosive', 'Red/sore bottom after', 'Undigested food', 'Floats', 'Mucus', 'Greasy/oily', 'Pain or straining', 'Hard then loose', 'Hard to wipe'] },
     { k: 'blood', label: 'Blood visible', kind: 'flag' },
     { k: 'before', label: 'In the hour before, he was…', kind: 'many', options: ['Normal', 'Irritable', 'Clingy', 'Tired', 'Hyper', 'Tummy pain', 'Quiet'] },
   ] },
@@ -182,9 +194,16 @@ const TYPES = {
     { k: 'clothes', label: 'Wearing', kind: 'one', options: ['Underwear only', 'Light clothes', 'Full clothes'] },
   ] },
   note: { label: 'Note', icon: '📝', tint: '#6b7672', photo: true, fields: [] },
+  sibling: { label: "Brother's poo", icon: '👦', tint: '#4f7cac', fields: [
+    { k: 'consistency', label: 'What was it like?', kind: 'one', options: ['Hard (1–2)', 'Normal (3–5)', 'Loose (6–7)'] },
+    { k: 'gas', label: 'Gas while passing', kind: 'one', options: ['None', 'Some', 'Lots'] },
+  ] },
+  phase: { label: 'Experiment phase', icon: '🧭', tint: '#2f6f62', fields: [
+    { k: 'phase', label: 'Phase', kind: 'one', options: PHASES },
+  ] },
 };
 const PRIMARY = ['food', 'drink', 'stool', 'symptom', 'behaviour', 'tummy', 'sleep', 'meds'];
-const SECONDARY = ['challenge', 'weight', 'note'];
+const SECONDARY = ['sibling', 'challenge', 'weight', 'note'];
 
 const MOODS = ['1 Awful', '2 Poor', '3 OK', '4 Good', '5 Great'];
 const REVIEW_FIELDS = [
@@ -375,7 +394,24 @@ const state = {
   events: [],
   daily: null,
   form: null,
+  kgMode: localStorage.getItem('gutlog_kg') || '',
+  phase: localStorage.getItem('gutlog_phase') || '',
+  bgMissing: false,
 };
+
+// Shared settings (both phones): kindergarten mode, current phase, background note.
+async function loadSharedSettings() {
+  try {
+    const [kg, phase, bg] = await Promise.all([Store.getSetting('kg_mode'), Store.getSetting('phase'), Store.getSetting('background')]);
+    if (kg) { state.kgMode = kg; localStorage.setItem('gutlog_kg', kg); }
+    if (phase) { state.phase = phase; localStorage.setItem('gutlog_phase', phase); }
+    state.bgMissing = !(bg && bg.trim());
+    if (state.view === 'home') render();
+  } catch { /* offline: keep cached values */ }
+}
+async function saveSetting(key, value) {
+  await enqueue({ kind: 'setting', id: key, row: { key, value, updated_at: new Date().toISOString() }, savedAt: Date.now() + Math.random() });
+}
 
 function go(view, extra = {}) {
   Object.assign(state, extra, { view });
@@ -492,6 +528,10 @@ function gapsFor(day, events, daily) {
   if (due(12) && !events.some((e) => e.type === 'drink')) out.push('drinks');
   if (due(20) && !events.some((e) => e.type === 'stool')) out.push('no poo logged (correct?)');
   if (due(21) && !sleepKinds.has('Fell asleep')) out.push('bedtime');
+  const noAmount = events.filter((e) => e.type === 'food' && !(e.data && e.data.eaten)).length;
+  if (noAmount) out.push(`how much he ate (${noAmount} meal${noAmount > 1 ? 's' : ''})`);
+  if (due(18) && !events.some((e) => e.type === 'behaviour')) out.push('behaviour/mood note');
+  if (due(18) && !events.some((e) => e.type === 'tummy')) out.push('his tummy check');
   if (due(18) && !(daily && daily.data && daily.data.complete)) out.push('evening review');
   return out;
 }
@@ -510,6 +550,8 @@ function summarize(ev) {
     case 'challenge': return 'FOOD TEST: ' + ([d.what, d.amount].filter(Boolean).join(' ') || '?');
     case 'weight': return d.kg ? `${d.kg} kg` : 'Weight';
     case 'note': return ev.note || 'Note';
+    case 'sibling': return ['Brother: ' + (d.consistency || 'poo'), d.gas && d.gas !== 'None' && `gas: ${lc(d.gas)}`].filter(Boolean).join(' · ');
+    case 'phase': return '▶ New phase: ' + (d.phase || '?') + (ev.note ? ` (${ev.note})` : '');
   }
   return ev.type;
 }
@@ -539,11 +581,13 @@ function viewHome() {
   const reviewDone = state.daily && state.daily.data && state.daily.data.complete;
   return h('div', { class: 'screen' },
     h('div', { class: 'top' },
-      h('h1', {}, 'Gut Log', h('span', { class: 'sub' }, `Logging as ${state.name}`)),
+      h('h1', {}, 'Gut Log', h('span', { class: 'sub' }, `Logging as ${state.name}` + (state.phase ? ` · ${state.phase}` : ''))),
       h('span', { id: 'sync', class: 'sync' }, ''),
       h('button', { class: 'iconbtn', 'aria-label': 'Summary', onclick: () => go('summary') }, '📊'),
       h('button', { class: 'iconbtn', 'aria-label': 'Settings and export', onclick: () => go('settings') }, '⚙️')),
     DEMO ? h('div', { class: 'banner' }, 'Demo mode: entries stay on this device only. Add your Supabase details to config.js to share.') : null,
+    state.bgMissing ? h('button', { class: 'banner', style: 'width:100%;text-align:left;border:0', onclick: () => go('settings') },
+      '⚠️ The background for the AI is empty. Tap to add his history (tests, treatments, milk test, brother comparison).') : null,
     h('div', { class: 'grid' }, PRIMARY.map((t) => bigBtn(t))),
     h('div', { class: 'grid small' }, SECONDARY.map((t) => bigBtn(t, true))),
     h('div', { class: 'daynav' },
@@ -818,10 +862,13 @@ function viewReview() {
   const notes = h('textarea', { class: 'input', placeholder: 'Anything else about today: how he seemed, what was different…' }, vals.notes || '');
   const gaps = isCurrent ? gapsFor(day, state.events, state.daily).filter((g) => g !== 'evening review') : [];
   const stools = isCurrent ? state.events.filter((e) => e.type === 'stool') : [];
+  const drinkMl = isCurrent ? state.events.filter((e) => e.type === 'drink').reduce((s, e) => s + (DRINK_ML[e.data && e.data.amount] || 0), 0) : 0;
+  const porridgeMilk = isCurrent && state.events.some((e) => e.type === 'food' && /porridge/i.test((e.data && e.data.what) || '')) ? ' (+ milk in porridge)' : '';
 
   const saveBtn = h('button', { class: 'btn', onclick: async () => {
     saveBtn.disabled = true;
     vals.notes = notes.value;
+    if (state.phase && !vals.phase) vals.phase = state.phase;
     const row = { day, data: clean(vals), updated_by_name: state.name, updated_at: new Date().toISOString() };
     await enqueue({ kind: 'daily', id: day, row, savedAt: Date.now() + Math.random() });
     state.daily = row;
@@ -837,6 +884,7 @@ function viewReview() {
       h('h2', {}, 'Quick check'),
       h('p', { class: 'muted' }, `${state.events.length} entries today · ${stools.length} poo${stools.length === 1 ? '' : 's'}` +
         (stools.length ? ` (types ${stools.map((s) => s.data.bristol || '?').join(', ')})` : '')),
+      h('p', { class: 'muted' }, `Drinks logged: about ${drinkMl} ml${porridgeMilk}`),
       gaps.length ? h('div', { class: 'gaps' }, h('b', {}, 'Possibly missing'), gaps.join(' · '), h('div', {}, 'Go back and add anything you remember. Rough times are fine.')) : h('p', { class: 'muted' }, 'Nothing obviously missing 👍')),
     REVIEW_FIELDS.map((f) => renderField(f, vals, 'daily')),
     h('div', { class: 'field' }, h('div', { class: 'flabel' }, 'Notes ', h('span', { class: 'opt' }, '(optional)')), notes),
@@ -860,7 +908,8 @@ function viewSummary() {
         const de = evs.filter((e) => dayKey(new Date(e.occurred_at)) === k);
         const st = de.filter((e) => e.type === 'stool');
         const loose = st.filter((e) => e.data.bristol >= 6).length;
-        const gassy = st.filter((e) => e.data.gas === 'Lots').length;
+        const gassy = st.filter((e) => e.data.gas === 'Lots' || e.data.gas === '10+').length;
+        const bro = de.filter((e) => e.type === 'sibling').map((e) => ((e.data.consistency || '?')[0]));
         const beh = de.filter((e) => e.type === 'behaviour' && !(e.data.tags || []).every((t) => t === 'Happy/settled')).length;
         const tum = de.filter((e) => e.type === 'tummy').map((e) => e.data.score);
         const dl = dmap.get(k);
@@ -872,10 +921,11 @@ function viewSummary() {
           h('td', {}, gassy || '–'),
           h('td', {}, beh || '–'),
           h('td', {}, tum.length ? (tum.reduce((a, b) => a + b, 0) / tum.length).toFixed(1) : '–'),
+          h('td', {}, bro.join(',') || '–'),
           h('td', {}, dl && dl.data && dl.data.complete ? (dl.data.complete === 'Everything logged' ? '✓' : '~') : '–')));
       }
       box.replaceChildren(h('table', { class: 'sum' },
-        h('thead', {}, h('tr', {}, ['Day', 'Poos', 'Types', 'Loose (6–7)', 'Very gassy', 'Behaviour', 'Tummy', 'Review'].map((t) => h('th', {}, t)))),
+        h('thead', {}, h('tr', {}, ['Day', 'Poos', 'Types', 'Loose (6–7)', 'Very gassy', 'Behaviour', 'Tummy', 'Brother', 'Review'].map((t) => h('th', {}, t)))),
         h('tbody', {}, trs)));
     } catch (e) {
       box.replaceChildren(h('p', { class: 'err' }, 'Could not load: ' + e.message));
@@ -886,7 +936,7 @@ function viewSummary() {
       h('button', { class: 'iconbtn', 'aria-label': 'Back', onclick: goHome }, '‹'),
       h('h1', {}, '📊 Last 14 days')),
     h('div', { class: 'card' }, box,
-      h('p', { class: 'muted' }, 'Behaviour = entries other than "happy/settled". Tummy = average of his face ratings (5 great … 1 very sore). Review: ✓ complete, ~ partly.')));
+      h('p', { class: 'muted' }, 'Very gassy = "10+" (or "Lots" before 18 Dec). Behaviour = entries other than "happy/settled". Tummy = average of his face ratings (5 great … 1 very sore). Brother: N normal, L loose, H hard. Review: ✓ complete, ~ partly.')));
 }
 
 /* ============================ views: settings & export ============================ */
@@ -918,12 +968,15 @@ function viewSettings() {
       h('p', { class: 'muted' }, 'A zip with every entry (CSV + JSON), the evening reviews, the background notes below, a guide for the AI, and (optionally) the photos.'),
       h('label', { class: 'row', for: 'wp', style: 'align-items:center' }, withPhotos, ' Include photos'),
       exportBtn, progress),
+    phaseCard(),
+    kgCard(),
     h('div', { class: 'card stack' },
       h('h2', {}, 'Background for the AI'),
       h('p', { class: 'muted' }, 'Shared between both phones and included in the export.'),
       bg,
       h('button', { class: 'btn secondary', onclick: async () => {
-        await enqueue({ kind: 'setting', id: 'background', row: { key: 'background', value: bg.value, updated_at: new Date().toISOString() }, savedAt: Date.now() });
+        await saveSetting('background', bg.value);
+        state.bgMissing = !bg.value.trim();
         toast('Saved ✓');
       } }, 'Save background')),
     h('div', { class: 'card stack' },
@@ -940,6 +993,44 @@ function viewSettings() {
         if (!confirm('Sign out on this phone? Anything not yet synced stays saved here.')) return;
         await sb.auth.signOut();
       } }, 'Sign out')));
+}
+
+function phaseCard() {
+  const vals = { phase: PHASES.includes(state.phase) ? state.phase : (state.phase ? 'Other' : undefined) };
+  const detail = h('input', { class: 'input', placeholder: 'Details (optional), e.g. banana instead of raisins',
+    value: state.phase && !PHASES.includes(state.phase) ? state.phase : '' });
+  return h('div', { class: 'card stack' },
+    h('h2', {}, '🧭 Experiment phase'),
+    h('p', { class: 'muted' }, 'Change this on the day you start a new phase. It is timestamped in the log, so the AI can compare periods. Both phones see it.'),
+    h('p', {}, 'Current: ', h('b', {}, state.phase || 'not set')),
+    chipsOne({ k: 'phase', options: PHASES }, vals),
+    detail,
+    h('button', { class: 'btn', onclick: async () => {
+      const name = vals.phase === 'Other' ? detail.value.trim() : vals.phase;
+      if (!name) { toast('Pick a phase first', 'err'); return; }
+      const extra = vals.phase === 'Other' ? '' : detail.value.trim();
+      state.phase = name; localStorage.setItem('gutlog_phase', name);
+      await saveSetting('phase', name);
+      const now = new Date();
+      await saveEventRow({ id: uuid(), type: 'phase', occurred_at: now.toISOString(), data: { phase: name }, note: extra || null,
+        photo_paths: [], logged_by_name: state.name, updated_at: now.toISOString(), deleted_at: null }, []);
+      toast('Phase started ✓');
+      goHome();
+    } }, 'Start this phase now'));
+}
+
+function kgCard() {
+  const opts = [['weekdays', '🏫 Kindergarten Mon–Fri'], ['holiday', '🎄 Holiday (all days at home)']];
+  const btns = opts.map(([v, l]) => h('button', { type: 'button', class: 'chip' + (kgMode() === v ? ' on' : ''), onclick: async () => {
+    state.kgMode = v; localStorage.setItem('gutlog_kg', v);
+    btns.forEach((b, i) => b.classList.toggle('on', opts[i][0] === v));
+    await saveSetting('kg_mode', v);
+    toast('Saved ✓');
+  } }, l));
+  return h('div', { class: 'card stack' },
+    h('h2', {}, 'Kindergarten or holiday?'),
+    h('p', { class: 'muted' }, 'On kindergarten weekdays, "Where" is left blank for daytime meals so you have to choose. In holiday mode it defaults to Home.'),
+    h('div', { class: 'chips' }, btns));
 }
 
 /* ============================ export ============================ */
@@ -1026,7 +1117,13 @@ In particular:
 3. **Sleep.** Does a short or disturbed night predict next-day stool type or behaviour (or follow a bad stool day)?
 4. **Food tests** (type = challenge) are deliberate single-food tests. Treat them as the strongest evidence.
 5. **Confounders** from the daily reviews (visitors, parties, sweets, illness, travel, late nights).
-6. Time-of-day patterns, frequency trends over the period, and anything else that stands out.
+6. **Experiment phases** (type = phase): each marks the moment a new phase began (e.g. a food removed or reintroduced).
+   Compare stool type, gas and behaviour between phases, allowing 1–2 days for changes to take effect.
+7. **Brother comparison** (type = sibling): a younger brother eating essentially the same food. Loose stools in both
+   on the same days point to something shared (food, hygiene, a bug); loose stools only in this child point to him.
+8. **Kindergarten vs home days** (daily review context "Kindergarten day", food where = Kindergarten): routine,
+   early waking and kindergarten lunches differ from home days.
+9. Time-of-day patterns, frequency trends over the period, and anything else that stands out.
 
 Please be explicit about sample sizes, alternative explanations and what further logging or food tests would best
 confirm or rule out each hypothesis. Don't diagnose; frame findings as things to discuss with his doctor.
@@ -1043,8 +1140,11 @@ confirm or rule out each hypothesis. Don't diagnose; frame findings as things to
 - **food**: meal, what (free text), tags (contains…), eaten (All/Most/Half/A little/None), where.
 - **drink**: what, amount.
 - **stool**: bristol (1–7: 1 separate hard lumps, 2 lumpy sausage, 3 cracked sausage, 4 smooth soft sausage,
-  5 soft blobs, 6 mushy/ragged, 7 watery), gas (gas while passing: None/Some/Lots), urgency, amount, colour, smell,
-  features, blood (yes if seen), before (how he was in the hour before).
+  5 soft blobs, 6 mushy/ragged, 7 watery), gas (gas while passing: a rough count None / 1–3 / 4–9 / 10+; entries
+  before 18 Dec 2026 used the vaguer None/Some/Lots), urgency, amount, colour, smell, features (e.g. splattery,
+  red/sore bottom after, undigested food), blood (yes if seen), before (how he was in the hour before).
+- **sibling**: the younger brother's stool: consistency (Hard / Normal / Loose), gas.
+- **phase**: start of a new experiment phase: phase name, note = details.
 - **symptom**: gas/tummy episodes not tied to a stool: kinds, severity, doing.
 - **behaviour**: tags, intensity, trigger.
 - **tummy**: the child's own rating, score 5 = great … 1 = very sore.
@@ -1055,7 +1155,9 @@ confirm or rule out each hypothesis. Don't diagnose; frame findings as things to
 - **note**: free text.
 
 Daily review fields: mood_am / mood_pm (1–5), energy, activity, fluids, context (unusual things that day), illness,
-complete (how complete the parents think that day's log is; down-weight days marked incomplete), notes.
+complete (how complete the parents think that day's log is; down-weight days marked incomplete), notes,
+phase (the experiment phase that day).
+Drinks: amounts are rough (Sips ≈ 20 ml). Milk in porridge is recorded with the food, not as a drink.
 
 Parents log nearly every stool. A day with no stool entry and a review marked "Everything logged" means no stool that day.
 `;
@@ -1072,6 +1174,7 @@ function boot() {
   refreshDay();
   flush();
   subscribeRealtime();
+  loadSharedSettings();
 }
 
 async function start() {

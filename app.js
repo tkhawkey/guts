@@ -113,7 +113,7 @@ const BRISTOL = [
   [7, 'Watery liquid, holds no shape at all'],
 ];
 
-const PHASES = ['Baseline (no changes)', 'Christmas (just log)', 'No honey/raisins', 'Honey/raisins back', 'Other'];
+const PHASES = ['1 Baseline', '2 Christmas (just log)', '3 Low fructose', '4 Low fructose + normal milk', '5 Fructose back', 'Other'];
 
 // Kindergarten days: shared setting, cached on this phone.
 function kgMode() { return state.kgMode || localStorage.getItem('gutlog_kg') || 'weekdays'; }
